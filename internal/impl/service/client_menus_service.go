@@ -41,7 +41,8 @@ func MenuDTO(m *entity.SysMenu) map[string]any {
 
 func (s *ClientMenusService) listRows(clientID string) ([]map[string]any, error) {
 	var menus []entity.SysMenu
-	if err := s.DB.Where("client_id = ?", clientID).Order("sort_order").Find(&menus).Error; err != nil {
+	// 5.121 家族裁定：sortOrder 主键 + id 次级键（与 rails/laravel/aspnetcore/fastapi 同形）
+	if err := s.DB.Where("client_id = ?", clientID).Order("sort_order, id").Find(&menus).Error; err != nil {
 		return nil, err
 	}
 	out := make([]map[string]any, 0, len(menus))

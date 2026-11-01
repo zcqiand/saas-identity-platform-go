@@ -5,8 +5,11 @@ package api_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -223,5 +226,96 @@ func TestClientsGetClientAnonymous(t *testing.T) {
 	rec = doJSON(mux, http.MethodGet, "/api/v1/clients/no-such-client", "", nil)
 	if rec.Code != 404 {
 		t.Fatalf("未知 client 应 404，得 %d", rec.Code)
+	}
+}
+
+// fn: M04.F04.I01
+// TestClientMenusListOrderedBySortOrderThenId — 5.121 家族裁定：菜单列表确定性，
+// sortOrder 主键 + id 次级键。乱序插入钉主键（修前 Order("sort_order") 单键并列
+// 不确定）；8 条并列 sortOrder 钉次级键（修前 PG heap 插入序 == id 升序概率 1/8!，
+// 红是确定的）。reorder 响应同走 listRows，随主修一并覆盖。
+func TestClientMenusListOrderedBySortOrderThenId(t *testing.T) {
+	mux, fx, _ := featureMux(t)
+	tok := loginForToken(t, mux, fx)
+	base := "/api/v1/clients/" + fx.Client.ClientId + "/menus"
+
+	post := func(title string, sort int) string {
+		rec := doJSON(mux, http.MethodPost, base, tok,
+			map[string]any{"title": title, "sortOrder": sort})
+		if rec.Code != 200 {
+			t.Fatalf("创建 %s 应 200，得 %d %s", title, rec.Code, rec.Body.String())
+		}
+		id, _ := decodeBody(rec)["id"].(string)
+		if id == "" {
+			t.Fatalf("创建 %s 响应缺 id", title)
+		}
+		return id
+	}
+
+	// 乱序插入：sort=2 先建、1 后建——无次级键时并列外的主键序也要稳
+	late := post("次", 1)
+	early := post("首", 2)
+	tied := make([]string, 0, 8)
+	for i := 0; i < 8; i++ {
+		tied = append(tied, post(fmt.Sprintf("并列%d", i), 5))
+	}
+
+	rec := doJSON(mux, http.MethodGet, base, tok, nil)
+	if rec.Code != 200 {
+		t.Fatalf("列表应 200，得 %d %s", rec.Code, rec.Body.String())
+	}
+	items := decodeArr(rec)
+	ids := make([]string, 0, len(items))
+	for _, it := range items {
+		m, _ := it.(map[string]any)
+		id, _ := m["id"].(string)
+		ids = append(ids, id)
+	}
+	idx := func(id string) int {
+		for i, v := range ids {
+			if v == id {
+				return i
+			}
+		}
+		t.Fatalf("列表缺 %s", id)
+		return -1
+	}
+	// 主键：sortOrder 升序（1 在 2 前）
+	if idx(late) >= idx(early) {
+		t.Fatalf("sortOrder=1 应排在 2 前，得 %d >= %d", idx(late), idx(early))
+	}
+	// 次级键：响应中并列组子序列（保持响应序）== id 升序
+	tiedSet := make(map[string]bool, len(tied))
+	for _, id := range tied {
+		tiedSet[id] = true
+	}
+	respTied := make([]string, 0, len(tied))
+	for _, id := range ids {
+		if tiedSet[id] {
+			respTied = append(respTied, id)
+		}
+	}
+	sortedTied := append([]string(nil), tied...)
+	sort.Strings(sortedTied)
+	if strings.Join(respTied, ",") != strings.Join(sortedTied, ",") {
+		t.Fatalf("并列组应按 id 升序，得 %v 期望 %v", respTied, sortedTied)
+	}
+	// reorder 响应同面：并列组子序列仍 id 升序
+	rec = doJSON(mux, http.MethodPut, base+"/"+late+"/reorder", tok,
+		map[string]any{"orderedMenuIds": []string{late}})
+	if rec.Code != 200 {
+		t.Fatalf("reorder 应 200，得 %d %s", rec.Code, rec.Body.String())
+	}
+	rows := decodeArr(rec)
+	respTied = respTied[:0]
+	for _, it := range rows {
+		m, _ := it.(map[string]any)
+		id, _ := m["id"].(string)
+		if tiedSet[id] {
+			respTied = append(respTied, id)
+		}
+	}
+	if strings.Join(respTied, ",") != strings.Join(sortedTied, ",") {
+		t.Fatalf("reorder 响应并列组应按 id 升序，得 %v 期望 %v", respTied, sortedTied)
 	}
 }
