@@ -79,22 +79,33 @@ func (s *TokenService) exchangeCode() (map[string]any, error) {
 		return nil, invalid("INVALID_GRANT", "code 不存在或已被使用")
 	}
 	if !row.ExpiresAt.After(time.Now()) {
-		_ = s.DB.Where("id = ?", row.Id).Delete(&entity.OauthCode{}).Error
+		_, _ = discardCode(s.DB, s.Code)
 		return nil, invalid("INVALID_GRANT", "expired code")
 	}
 	if row.RedirectUri == nil || *row.RedirectUri != s.RedirectURI {
-		_ = s.DB.Where("id = ?", row.Id).Delete(&entity.OauthCode{}).Error
+		_, _ = discardCode(s.DB, s.Code)
 		return nil, invalid("INVALID_GRANT", "redirectUri mismatch")
 	}
-	// 一次性消费
-	if err := s.DB.Where("id = ?", row.Id).Delete(&entity.OauthCode{}).Error; err != nil {
+	// 一次性消费 claim 原子化（5.123①）：按 code 谓词整行删并校验影响行数
+	// ——「读到行但删除未生效」（deleted=0）的输家必须拒签，禁止 read-then-delete 裸删
+	n, err := discardCode(s.DB, s.Code)
+	if err != nil {
 		return nil, err
+	}
+	if n == 0 {
+		return nil, invalid("INVALID_GRANT", "code 不存在或已被使用")
 	}
 	scope := ""
 	if row.Scope != nil {
 		scope = *row.Scope
 	}
-	return s.issue(row.ClientId, row.UserId, row.TenantId, scope)
+	return s.issue(s.DB, row.ClientId, row.UserId, row.TenantId, scope)
+}
+
+// discardCode 原子 claim/废弃：按 code 谓词整行删，返回影响行数（0 = 已被并发赢家消费）。
+func discardCode(db *gorm.DB, code string) (int64, error) {
+	res := db.Where("code = ?", code).Delete(&entity.OauthCode{})
+	return res.RowsAffected, res.Error
 }
 
 func (s *TokenService) rotateRefresh() (map[string]any, error) {
@@ -117,10 +128,6 @@ func (s *TokenService) rotateRefresh() (map[string]any, error) {
 	if err := s.DB.Where("id = ?", row.AccessTokenId).First(&access).Error; err == nil && access.Scope != nil {
 		scope = *access.Scope
 	}
-	if err := s.DB.Model(&entity.OauthRefreshToken{}).Where("id = ?", row.Id).
-		Update("revoked", true).Error; err != nil {
-		return nil, err
-	}
 	userID, tenantID := "", ""
 	if row.UserId != nil {
 		userID = *row.UserId
@@ -128,11 +135,27 @@ func (s *TokenService) rotateRefresh() (map[string]any, error) {
 	if row.TenantId != nil {
 		tenantID = *row.TenantId
 	}
-	return s.issue(row.ClientId, userID, tenantID, scope)
+	// 轮换段原子性（5.123②）：撤销旧行与签发新对同事务——签发段失败回滚，
+	// 旧行 revoked 还原，refresh 可重试；禁止「旧废新未落」半态
+	var out map[string]any
+	err = s.DB.Transaction(func(tx *gorm.DB) error {
+		if terr := tx.Model(&entity.OauthRefreshToken{}).Where("id = ?", row.Id).
+			Update("revoked", true).Error; terr != nil {
+			return terr
+		}
+		var terr error
+		out, terr = s.issue(tx, row.ClientId, userID, tenantID, scope)
+		return terr
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // issue 新 refresh 落库（"rt_<uuid>" 30 天）+ HS256 access JWT（镜像 persistTokenPair）。
-func (s *TokenService) issue(clientID, userID, tenantID, scope string) (map[string]any, error) {
+// db 句柄入参：轮换路径传事务句柄（5.123②），exchange 路径传 s.DB。
+func (s *TokenService) issue(db *gorm.DB, clientID, userID, tenantID, scope string) (map[string]any, error) {
 	accessToken, err := auth.Encode(map[string]any{"sub": userID, "tenant_id": tenantID})
 	if err != nil {
 		return nil, err
@@ -151,11 +174,11 @@ func (s *TokenService) issue(clientID, userID, tenantID, scope string) (map[stri
 		Revoked:     false,
 		CreatedAt:   now,
 	}
-	if err := s.DB.Create(&access).Error; err != nil {
+	if err := db.Create(&access).Error; err != nil {
 		return nil, err
 	}
 	refresh := "rt_" + ids.NewUUID()
-	if err := s.DB.Create(&entity.OauthRefreshToken{
+	if err := db.Create(&entity.OauthRefreshToken{
 		Id:            ids.NewUUID(),
 		RefreshToken:  refresh,
 		AccessTokenId: access.Id,
