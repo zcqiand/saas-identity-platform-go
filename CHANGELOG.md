@@ -40,5 +40,12 @@ REQ-2026-001 健康检查 + 端口装配最小切片——骨架可跑首航：
 - live 验收：GET 200 / POST 405 / 缺 env exit 1；门禁 L0-L5 全绿（16 条目 0 软告警）
 
 ## [Unreleased]
+- chore(cors): SAAS_CORS_ALLOWED_ORIGINS 白名单补 saas-angular prod origin（2026-12-07，
+  angular 进切换器七栈注册表前置件，lab-nextjs 30cdb3d / lab-rules 3cf4a3e 同款形状）。
+  saas-angular SPA prod 浏览器可切换直连本后端（切换器 knownBackendsFor prod 域名表）。
+  deploy 脚本两处（append_if_missing 缺省值 / 新增 origin 级 reconcile loop——go 原无 loop）补 https://saas-angular.xiangru.uk；.env.example dev 表补
+  http://localhost:5112（angular dev server）。零代码面改动。兄弟仓同步清单：
+  saas-aspnetcore（鉴权根修批同批落）、saas-nextjs（已含 saas-angular reconcile）、
+  saas-laravel（ACAO=* 天然放行）、saas-angular（注册表扩容批本批）。
 
 - chore(rename): 系统显示名统一（suite 全家族批）——「实验室管理系统」→「建筑工程实验室管理系统」；「身份平台」名称位（标题/品牌/包描述/UI 标签）→「SaaS 多租户多应用身份平台」，行文短称保留。同批兄弟仓同节奏提交。

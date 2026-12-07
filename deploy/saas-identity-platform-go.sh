@@ -77,7 +77,16 @@ append_if_missing() {
     printf '%s=%s\n' "$key" "$val" >> "$BASE/go.env"
   fi
 }
-append_if_missing SAAS_CORS_ALLOWED_ORIGINS 'https://saas-nextjs.xiangru.uk,https://saas-react.xiangru.uk,https://saas-vue.xiangru.uk,https://saas-flutter.xiangru.uk'
+append_if_missing SAAS_CORS_ALLOWED_ORIGINS 'https://saas-nextjs.xiangru.uk,https://saas-react.xiangru.uk,https://saas-vue.xiangru.uk,https://saas-flutter.xiangru.uk,https://saas-angular.xiangru.uk'
+# origin 级无损追加（rails/fastapi 仓同款）：五前端（vue/react/nextjs/flutter/angular）
+# 存量 go.env 缺哪个 origin 就补哪个（不整值覆盖，运维手工 origin 保留）。
+# 2026-12-07 批：saas-angular 进切换器七栈注册表（knownBackendsFor prod 域名直连）。
+for cors_origin in "https://saas-angular.xiangru.uk"; do
+  if grep -q '^SAAS_CORS_ALLOWED_ORIGINS=' "$BASE/go.env" && ! grep '^SAAS_CORS_ALLOWED_ORIGINS=' "$BASE/go.env" | grep -qF "$cors_origin"; then
+    sed -i "s#^\(SAAS_CORS_ALLOWED_ORIGINS=.*\)#\1,${cors_origin}#" "$BASE/go.env"
+    echo "→ reconcile SAAS_CORS_ALLOWED_ORIGINS: 追加缺失 origin ${cors_origin}（origin 级，不整值覆盖）"
+  fi
+done
 
 # nginx vhost 重渲染(每次 deploy 都跑,ADR-0018:容器端口变了 vhost 必须跟)。
 # 模板每次都从 master 拉最新 —— VPS 本地老模板会渲染出老端口全家族 502(2026-09-03 事故)。
