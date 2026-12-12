@@ -1,48 +1,48 @@
-# SaaS 多租户多应用身份平台 Go 端
+# SaaS Multi-Tenant Multi-Application Identity Platform · Go Client
 
-简体中文 | [繁體中文](README.zh-TW.md) | [English](README.en.md) | [日本語](README.ja.md)
+English | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md)
 
-SaaS 多租户多应用身份平台 Go 端（`saas-identity-platform-go`）——一句话系统定位（待补）。
+SaaS multi-tenant multi-application identity platform, Go client (`saas-identity-platform-go`) — one-line system positioning (TBD).
 
-本仓为《（书稿信息待补）》案例（待补）的可运行配套工程，是书稿代码块的 **source of truth**。
+This repo is the runnable companion project for the case in "(book info TBD)" (TBD), and is the **source of truth** for the book's code blocks.
 
-## 快速开始
+## Quick Start
 
 ```bash
-# 前置：go 1.25+ 在 PATH（本机 scoop 装 1.27.3，GOPROXY=goproxy.cn）
-go test ./...                          # 全量测试（零三方依赖，无 Key / 无 Docker / 无网可跑）
-SERVER_PORT=5111 go run ./cmd/server   # 本地起服务（缺 SERVER_PORT 会 fail-fast 退出）
-curl http://127.0.0.1:5111/health      # 探活：{"mode":"go","ok":true}
-go build -o server.exe ./cmd/server    # 生产构建
+# Prereq: go 1.25+ on PATH (locally installed 1.27.3 via scoop, GOPROXY=goproxy.cn)
+go test ./...                          # Full test suite (zero third-party deps; runs without Key / Docker / network)
+SERVER_PORT=5111 go run ./cmd/server   # Start server locally (missing SERVER_PORT fails fast and exits)
+curl http://127.0.0.1:5111/health      # Liveness probe: {"mode":"go","ok":true}
+go build -o server.exe ./cmd/server    # Production build
 ```
 
-门禁在 suite 根目录跑：`python scripts/gate.py -p saas-identity-platform-go`（L0-L5）。
+The gate runs from the suite root directory: `python scripts/gate.py -p saas-identity-platform-go` (L0-L5).
 
-## 功能特性
+## Features
 
-按特性分点描述核心功能（见 `docs/functions/function-tree.md`）。
+Core features described point by point (see `docs/functions/function-tree.md`).
 
-已交付基础设施：`GET /health` 家族统一探活端点 + `SERVER_PORT` fail-fast 端口装配（REQ-2026-001，基础设施端点不进功能树）。
+Delivered infrastructure: the `GET /health` family-unified liveness endpoint + `SERVER_PORT` fail-fast port wiring (REQ-2026-001; infrastructure endpoints are not part of the function tree).
 
-## 技术栈
+## Tech Stack
 
-| 技术 | 版本 |
+| Tech | Version |
 | :--- | :--- |
-| Go | 1.25+（go.mod 指令版；工具链 1.27.3） |
-| 依赖 | 零三方依赖——四门（gofmt/vet/build/test）全走工具链自带命令 |
+| Go | 1.25+ (go.mod directive version; toolchain 1.27.3) |
+| Dependencies | Zero third-party dependencies — all four gates (gofmt/vet/build/test) use toolchain built-in commands |
 
-> 依赖版本与 `version-lock.json` 的 `version_lock` 一致，不引入 lock 外的库。
+> Dependency versions match `version_lock` in `version-lock.json`; do not introduce libraries outside the lock.
 
-## 配套书籍及章节映射
+## Companion Book & Chapter Mapping
 
-| 章 | 主题 | 对应源文件 |
+| Chapter | Topic | Source files |
 | :--- | :--- | :--- |
-| （待补） | | |
+| (TBD) | | |
 
-## 快速链接
+## Quick Links
 
-- [CLAUDE.md](CLAUDE.md) — 开发约定与编码规范
-- [系统架构.md](docs/ARCHITECTURE.md) — 结构 / 边界 / 数据流 / 决策
-- [功能规格.md](docs/functions/function-tree.md) — 功能名称、描述与验收标准
-- [未来开发计划](PLAN.md) — 待办与迭代方向
-- [更新日志](CHANGELOG.md) — 版本变更记录
+- [CLAUDE.md](CLAUDE.md) — development conventions and coding standards
+- [Architecture](docs/ARCHITECTURE.md) — structure / boundaries / data flow / decisions
+- [Function spec](docs/functions/function-tree.md) — feature names, descriptions and acceptance criteria
+- [Future plans](PLAN.md) — backlog and iteration direction
+- [Changelog](CHANGELOG.md) — version change history
