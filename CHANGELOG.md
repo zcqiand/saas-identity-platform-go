@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - fix(admin-tenants)：租户 DTO status 回填库值（两态 1=active / 其余=suspended），销 ADR-0057「DTO 恒 active 勿修」quirk——2026-12-15 人裁选项 a：CT 断言为准（M96.F02.I63 绝对断言 initech=suspended），go 仓修、禁改 CT。前置核基准：saas_dev 灌库 initech status=0 + nextjs :5101 live 详情/列表双面返回 "suspended"（两态收敛正典=nextjs lib/status.ts tenantStatusFromSmallint）。本仓 docs/adr 无 ADR-0057 文件（空目录仅 .gitkeep），翻案依据落本行。写侧（active→1 其余→0）不动；本仓单测 TestAdminTenantsStatusReadBack 新增钉读侧回填（M00.F01.I01/I03），lifecycle 测试两处 quirk 断言同批翻转。
+- chore(ci)：ci.yml 加 contract-baseline job（形状照 saas 正典 laravel adc9bdc，`<self>`=go、端口 5111、起服=go 构建+run 七键 env；node 供三 sibling，本仓无 package.json 故 setup-node 不带 cache: npm——laravel 474b489 首航红同因预防），REQ-2026-046 双闸接线收官（deploy.needs=[test, contract-baseline]）；本地 CT 双靶（nextjs,go）214/214。
 
 - fix(oauth)：POST /oauth/authorize 缺/空 scope 由「200 直接发 code」改为 400 拒绝（不落 code 行）——对齐 2026-12-08 人裁③（shared AuthorizeCodeRequest.scope 必填 @minLength(1)）与 CT tests/oauth.test.ts 钉死语义（fastapi=422、其余栈=400）。校验位置在 client/redirect 校验之后（本仓单测钉死 unknown clientId 优先），scope 为空不落 oauth_code 行。CT 双靶 replay 213/214（唯一红=admin-tenants initech status，ADR-0057 人裁挂账不修）。contract-baseline 接线等人裁后小批挂上（initech 未裁，接线即红堵部署链）。
 
