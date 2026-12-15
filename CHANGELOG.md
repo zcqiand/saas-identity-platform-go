@@ -1,5 +1,9 @@
 # 更新日志
 
+## [Unreleased]
+
+- fix(oauth)：POST /oauth/authorize 缺/空 scope 由「200 直接发 code」改为 400 拒绝（不落 code 行）——对齐 2026-12-08 人裁③（shared AuthorizeCodeRequest.scope 必填 @minLength(1)）与 CT tests/oauth.test.ts 钉死语义（fastapi=422、其余栈=400）。校验位置在 client/redirect 校验之后（本仓单测钉死 unknown clientId 优先），scope 为空不落 oauth_code 行。CT 双靶 replay 213/214（唯一红=admin-tenants initech status，ADR-0057 人裁挂账不修）。contract-baseline 接线等人裁后小批挂上（initech 未裁，接线即红堵部署链）。
+
 ## v0.2.1-20261027 (2026-10-27)
 
 CORS 白名单中间件补交付（lab-go final review Critical#1 对称面；rails cors.rb 镜像）：

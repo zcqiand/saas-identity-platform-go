@@ -31,6 +31,9 @@ type AuthorizeService struct {
 
 // Call 校验链 → 落 oauth_code → {code, state}。
 func (s *AuthorizeService) Call() (map[string]any, error) {
+	// 2026-12-08 人裁③：shared AuthorizeCodeRequest.scope 必填（@minLength(1)）——
+	// 缺/空 scope 必须在验证层拒绝（400，不落 code 行）。go 走「其余栈 400」钉。
+	// 位置：client/redirect 校验之后（本仓单测钉死 unknown clientId 优先）。
 	if s.ResponseType != "code" {
 		return nil, familyerrors.ErrBadRequest(`responseType: must be "code"`)
 	}
@@ -41,6 +44,9 @@ func (s *AuthorizeService) Call() (map[string]any, error) {
 	}
 	if !redirectAllowed(client.RedirectUris, s.RedirectURI) {
 		return nil, familyerrors.ErrBadRequest("INVALID_REDIRECT_URI: " + s.RedirectURI)
+	}
+	if s.Scope == "" {
+		return nil, familyerrors.ErrBadRequest("scope: required")
 	}
 	code := "ac_" + ids.NewUUID()
 	var scope *string
