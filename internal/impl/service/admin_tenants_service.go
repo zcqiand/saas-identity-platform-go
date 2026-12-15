@@ -1,8 +1,11 @@
 package service
 
 // admin_tenants_service.go — admin 租户管理语义（镜像 rails AdminTenantsController，
-// M00.F01.I01-I05）。JWT 必需、无租户校验。DTO status 恒 'active' 是 springboot
-// toDto 的忠实镜像（无 0 分支，suspended 不可见 —— 已知 quirk，勿修）。
+// M00.F01.I01-I05）。JWT 必需、无租户校验。
+// 2026-12-15 人裁翻案（REQ-2026-046 追加批，CT M96.F02.I63 绝对断言为准）：
+// 旧版 DTO status 恒 'active'（springboot toDto 忠实镜像 quirk，ADR-0057 曾钉「勿修」）
+// 作废 —— 停用租户读侧必须回填库值 "suspended"，两态收敛正典 =
+// nextjs lib/status.ts tenantStatusFromSmallint（1=active，其余=suspended）。
 
 import (
 	"errors"
@@ -20,13 +23,22 @@ type AdminTenantsService struct {
 	DB *gorm.DB
 }
 
-// TenantDTO 租户形状：status 恒 'active'（quirk 勿修；写侧 active→1 其余→0）。
+// tenantStatusFromSmallint 租户状态两态读映射：1=active，其余（0/停用）=suspended。
+// 与 nextjs lib/status.ts 同源（家族两态收敛批）。
+func tenantStatusFromSmallint(n int16) string {
+	if n == 1 {
+		return "active"
+	}
+	return "suspended"
+}
+
+// TenantDTO 租户形状：status 回填库值（两态 1=active / 其余=suspended；写侧 active→1 其余→0）。
 func TenantDTO(t *entity.Tenant) map[string]any {
 	return map[string]any{
 		"id":         t.Id,
 		"tenant_key": t.TenantKey,
 		"name":       t.Name,
-		"status":     "active",
+		"status":     tenantStatusFromSmallint(t.Status),
 		"created_at": t.CreatedAt,
 		"updated_at": t.UpdatedAt,
 	}
@@ -98,7 +110,7 @@ func (s *AdminTenantsService) Get(id string) (map[string]any, error) {
 	return TenantDTO(tenant), nil
 }
 
-// Update name present 应用；status 'active'→1 其余→0；DTO 仍恒 active。
+// Update name present 应用；status 'active'→1 其余→0；DTO 回填库值。
 func (s *AdminTenantsService) Update(id string, name string, status string) (map[string]any, error) {
 	tenant, err := s.findTenant(id)
 	if err != nil {

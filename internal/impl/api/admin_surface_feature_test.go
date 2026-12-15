@@ -6,8 +6,10 @@ package api_test
 import (
 	"net/http"
 	"testing"
+	"time"
 
 	"saas-identity-platform-go/internal/gen/entity"
+	"saas-identity-platform-go/internal/testsupport"
 )
 
 // fn: M04.F01.I01
@@ -147,9 +149,9 @@ func TestAdminTenantsCrudLifecycle(t *testing.T) {
 		t.Fatalf("创建租户应 200，得 %d %s", rec.Code, rec.Body.String())
 	}
 	created := decodeBody(rec)
-	// DTO status 恒 'active'（springboot toDto 忠实镜像 quirk）
+	// 新建租户 status=1 → 读侧 active（两态回填，2026-12-15 翻 ADR-0057 quirk）
 	if created["status"] != "active" {
-		t.Fatalf("DTO status 恒 active，得 %v", created["status"])
+		t.Fatalf("新建租户 status 应 active，得 %v", created["status"])
 	}
 	tenantID, _ := created["id"].(string)
 	if tenantID == "" {
@@ -175,7 +177,8 @@ func TestAdminTenantsCrudLifecycle(t *testing.T) {
 		t.Fatalf("未知租户应 404，得 %d", rec.Code)
 	}
 
-	// 更新：name 应用；status suspended → DB 0，DTO 仍 active（quirk 勿修）
+	// 更新：name 应用；status suspended → DB 0，DTO 回填库值 suspended（2026-12-15 人裁
+	// 翻 ADR-0057 quirk，CT M96.F02.I63 断言为准）
 	rec = doJSON(mux, http.MethodPatch, base+"/"+tenantID, tok, map[string]any{
 		"name": "Admin Tenant v2", "status": "suspended",
 	})
@@ -183,8 +186,8 @@ func TestAdminTenantsCrudLifecycle(t *testing.T) {
 		t.Fatalf("更新应 200，得 %d %s", rec.Code, rec.Body.String())
 	}
 	upd := decodeBody(rec)
-	if upd["name"] != "Admin Tenant v2" || upd["status"] != "active" {
-		t.Fatalf("更新形状不符（status 恒 active）： %v", upd)
+	if upd["name"] != "Admin Tenant v2" || upd["status"] != "suspended" {
+		t.Fatalf("更新形状不符（status 应回填 suspended）： %v", upd)
 	}
 	var row entity.Tenant
 	tx.Where("id = ?", tenantID).First(&row)
@@ -200,5 +203,58 @@ func TestAdminTenantsCrudLifecycle(t *testing.T) {
 	rec = doJSON(mux, http.MethodDelete, base+"/"+tenantID, tok, nil)
 	if rec.Code != 204 {
 		t.Fatalf("重复删除应幂等 204，得 %d", rec.Code)
+	}
+}
+
+// fn: M00.F01.I01
+// fn: M00.F01.I03
+func TestAdminTenantsStatusReadBack(t *testing.T) {
+	// CT M96.F02.I63 绝对断言（2026-12-15 人裁选项 a：CT 断言为准，翻 ADR-0057
+	// 「DTO 恒 active 勿修」quirk）：停用租户读侧必须回填库值 "suspended"，
+	// 两态收敛正典 = nextjs lib/status.ts tenantStatusFromSmallint（1=active 其余=suspended）。
+	mux, fx, tx := featureMux(t)
+	tok := loginForToken(t, mux, fx)
+	base := "/api/v1/admin/tenants"
+
+	// 直插一行 status=0 种子（镜像灌库 initech=0，不经写侧映射，钉「读侧回填库值」）
+	sfx := testsupport.NewUUID()[:8]
+	suspended := entity.Tenant{
+		Id: testsupport.NewUUID(), TenantKey: "go_t_susp_" + sfx, Name: "Go Suspended Tenant",
+		Status: 0, CreatedAt: time.Now(), UpdatedAt: time.Now(),
+	}
+	if err := tx.Create(&suspended).Error; err != nil {
+		t.Fatalf("种子停用租户失败: %v", err)
+	}
+
+	// 详情：0 → "suspended"
+	rec := doJSON(mux, http.MethodGet, base+"/"+suspended.Id, tok, nil)
+	if rec.Code != 200 {
+		t.Fatalf("停用租户详情应 200，得 %d %s", rec.Code, rec.Body.String())
+	}
+	if got := decodeBody(rec)["status"]; got != "suspended" {
+		t.Fatalf("停用租户详情 status 应 suspended，得 %v", got)
+	}
+
+	// 列表：同行 "suspended"
+	rec = doJSON(mux, http.MethodGet, base+"?page=0&pageSize=50", tok, nil)
+	if rec.Code != 200 {
+		t.Fatalf("列表应 200，得 %d", rec.Code)
+	}
+	items, _ := decodeBody(rec)["items"].([]any)
+	found := false
+	for _, it := range items {
+		m, _ := it.(map[string]any)
+		if m["id"] == suspended.Id && m["status"] == "suspended" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("列表未找到停用租户或 status 未回填 suspended")
+	}
+
+	// 活跃租户读侧仍 active（fx.Tenant status=1）
+	rec = doJSON(mux, http.MethodGet, base+"/"+fx.Tenant.Id, tok, nil)
+	if rec.Code != 200 || decodeBody(rec)["status"] != "active" {
+		t.Fatalf("活跃租户详情应 200/active，得 %d %s", rec.Code, rec.Body.String())
 	}
 }
