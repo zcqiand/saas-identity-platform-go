@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- perf(auth)：splitSegments 逐 rune append 改 strings.Split（ch029 修复实录①，xr-know-029 chapter-029 备料 B2 臂）——JWT 验签路径每请求三段各一次 rune 切片扩张+string 转换（pprof 实测本函数 alloc_space 101.10MB flat，本仓源码单项最大，-list 钉 jwt.go rune append 行）；标准库切分语义逐点等价（空串→[""]、段数恒 ≥1、尾点→空尾段，Verify len!=3 判定不受扰）。行为等价验证：同 token/同请求 11 文件响应逐字节 diff 全等（三端点 200/400+六条验签错误路径，工装 lab/ch029/loadprof2/resp_diff.sh）。基准态 5b64e26，压测口径见 receipt-b1/b2。
+
 - chore(pprof)：cmd/server 加最小 pprof 画像采集挂点（ch029 画像采集，xr-know-029 chapter-029 备料 B 臂）——独立回环端口 127.0.0.1:6060（blank import net/http/pprof 落 DefaultServeMux，不触 API mux 面，route-parity 查表不受扰）；runtime.SetBlockProfileRate(1)+SetMutexProfileFraction(1) 显式全量开启（默认 0 采不到 block/mutex）。仅画像用挂点，基线压测数字以 patch 前态为准（口径分立交底见 xr-know-029 receipt-b1）。
 
 - fix(admin-tenants)：租户 DTO status 回填库值（两态 1=active / 其余=suspended），销 ADR-0057「DTO 恒 active 勿修」quirk——2026-12-15 人裁选项 a：CT 断言为准（M96.F02.I63 绝对断言 initech=suspended），go 仓修、禁改 CT。前置核基准：saas_dev 灌库 initech status=0 + nextjs :5101 live 详情/列表双面返回 "suspended"（两态收敛正典=nextjs lib/status.ts tenantStatusFromSmallint）。本仓 docs/adr 无 ADR-0057 文件（空目录仅 .gitkeep），翻案依据落本行。写侧（active→1 其余→0）不动；本仓单测 TestAdminTenantsStatusReadBack 新增钉读侧回填（M00.F01.I01/I03），lifecycle 测试两处 quirk 断言同批翻转。
