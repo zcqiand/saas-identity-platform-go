@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- perf(me)：GetMyMenus 四跳授权链合并为单条 INNER JOIN（ch029 修复实录②，xr-know-029 chapter-029 备料 B3 臂）——原 member→member_role→role_menu→sys_menu 四段串行查询每请求 4 次 DB 往返（pprof 实测本函数 alloc cum 737MB 69.34% / CPU cum 42.41%，三端点尾部延迟最厚域）；合并为 `SELECT DISTINCT sys_menu.*` 三 JOIN 单条查询，往返 4→1（四跳依赖链只能单向喂参禁并行化，合并方向即压往返条数）。授权语义逐条保真：member 全量不过滤 status、menu_id 去重（原 Distinct Pluck→SELECT DISTINCT，主键 id 在列集内等价）、悬空 menu_id 由 INNER JOIN 自然滤除、零授权链路空集早退同返空 map；分组建树（clientId 分组/孤儿提升 root/仅根层 sort_order 升序）逐字未动。行为等价验证：同种子同 token/同请求 11 文件响应逐字节 diff 全等（204dc06 修复前态 vs 本笔修复态 A/B，工装 lab/ch029/loadprof2/resp_diff.sh）+ 空集边界（有 membership 无角色用户 menus=`{}` 200）两态同形实测。基准态 204dc06（①③后），压测口径见 receipt-b1/b2/b3。
+
 - perf(render)：camelKey 纯函数记忆化缓存（ch029 修复实录③，xr-know-029 chapter-029 备料 B2 臂）——每响应每键 Split+ToUpper+Builder 全量重算（pprof 实测 Camelize alloc cum 132.55MB，camelKey 分配为主）；sync.Map 缓存+无下划线键直返快路径+总量 8192 封顶护栏（键空间=service map 字面量/DTO 固定 snake 键有限集，无用户可控键路径）。Camelize 契约不动（返回新值/不修改入参/丢 nil 键，map 重建属契约内）。行为等价验证：同 token/同请求 11 文件响应逐字节 diff 全等（工装 lab/ch029/loadprof2/resp_diff.sh）。基准态 ecc62d5（①后），压测口径见 receipt-b1/b2。
 
 - perf(auth)：splitSegments 逐 rune append 改 strings.Split（ch029 修复实录①，xr-know-029 chapter-029 备料 B2 臂）——JWT 验签路径每请求三段各一次 rune 切片扩张+string 转换（pprof 实测本函数 alloc_space 101.10MB flat，本仓源码单项最大，-list 钉 jwt.go rune append 行）；标准库切分语义逐点等价（空串→[""]、段数恒 ≥1、尾点→空尾段，Verify len!=3 判定不受扰）。行为等价验证：同 token/同请求 11 文件响应逐字节 diff 全等（三端点 200/400+六条验签错误路径，工装 lab/ch029/loadprof2/resp_diff.sh）。基准态 5b64e26，压测口径见 receipt-b1/b2。
