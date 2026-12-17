@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- chore(pprof)：cmd/server 加最小 pprof 画像采集挂点（ch029 画像采集，xr-know-029 chapter-029 备料 B 臂）——独立回环端口 127.0.0.1:6060（blank import net/http/pprof 落 DefaultServeMux，不触 API mux 面，route-parity 查表不受扰）；runtime.SetBlockProfileRate(1)+SetMutexProfileFraction(1) 显式全量开启（默认 0 采不到 block/mutex）。仅画像用挂点，基线压测数字以 patch 前态为准（口径分立交底见 xr-know-029 receipt-b1）。
+
 - fix(admin-tenants)：租户 DTO status 回填库值（两态 1=active / 其余=suspended），销 ADR-0057「DTO 恒 active 勿修」quirk——2026-12-15 人裁选项 a：CT 断言为准（M96.F02.I63 绝对断言 initech=suspended），go 仓修、禁改 CT。前置核基准：saas_dev 灌库 initech status=0 + nextjs :5101 live 详情/列表双面返回 "suspended"（两态收敛正典=nextjs lib/status.ts tenantStatusFromSmallint）。本仓 docs/adr 无 ADR-0057 文件（空目录仅 .gitkeep），翻案依据落本行。写侧（active→1 其余→0）不动；本仓单测 TestAdminTenantsStatusReadBack 新增钉读侧回填（M00.F01.I01/I03），lifecycle 测试两处 quirk 断言同批翻转。
 - chore(ci)：ci.yml 加 contract-baseline job（形状照 saas 正典 laravel adc9bdc，`<self>`=go、端口 5111、起服=go 构建+run 七键 env；node 供三 sibling，本仓无 package.json 故 setup-node 不带 cache: npm——laravel 474b489 首航红同因预防），REQ-2026-046 双闸接线收官（deploy.needs=[test, contract-baseline]）；本地 CT 双靶（nextjs,go）214/214。
 
