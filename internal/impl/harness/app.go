@@ -24,7 +24,8 @@ var docsFaceFS embed.FS
 // Assemble 返回装配好的根 ServeMux。db 仅透传给 api Server（壳阶段可为 nil）。
 func Assemble(db *gorm.DB) http.Handler {
 	// CORS 白名单中间件（rails rack-cors 镜像；SAAS_CORS_ALLOWED_ORIGINS fail-fast）
-	return withCORS(corsAllowedOrigins(), assembleMux(db))
+	// 外再包一层安全响应头（xr-know-029 chapter-030 加固实做；B1 盘点 E1 收口）
+	return withSecurityHeaders(withCORS(corsAllowedOrigins(), assembleMux(db)))
 }
 
 // assembleMux 裸 mux 装配（无 CORS 壳；route-parity 测试用 .Handler(pattern) 查表）。
