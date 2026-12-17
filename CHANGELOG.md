@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- perf(render)：camelKey 纯函数记忆化缓存（ch029 修复实录③，xr-know-029 chapter-029 备料 B2 臂）——每响应每键 Split+ToUpper+Builder 全量重算（pprof 实测 Camelize alloc cum 132.55MB，camelKey 分配为主）；sync.Map 缓存+无下划线键直返快路径+总量 8192 封顶护栏（键空间=service map 字面量/DTO 固定 snake 键有限集，无用户可控键路径）。Camelize 契约不动（返回新值/不修改入参/丢 nil 键，map 重建属契约内）。行为等价验证：同 token/同请求 11 文件响应逐字节 diff 全等（工装 lab/ch029/loadprof2/resp_diff.sh）。基准态 ecc62d5（①后），压测口径见 receipt-b1/b2。
+
 - perf(auth)：splitSegments 逐 rune append 改 strings.Split（ch029 修复实录①，xr-know-029 chapter-029 备料 B2 臂）——JWT 验签路径每请求三段各一次 rune 切片扩张+string 转换（pprof 实测本函数 alloc_space 101.10MB flat，本仓源码单项最大，-list 钉 jwt.go rune append 行）；标准库切分语义逐点等价（空串→[""]、段数恒 ≥1、尾点→空尾段，Verify len!=3 判定不受扰）。行为等价验证：同 token/同请求 11 文件响应逐字节 diff 全等（三端点 200/400+六条验签错误路径，工装 lab/ch029/loadprof2/resp_diff.sh）。基准态 5b64e26，压测口径见 receipt-b1/b2。
 
 - chore(pprof)：cmd/server 加最小 pprof 画像采集挂点（ch029 画像采集，xr-know-029 chapter-029 备料 B 臂）——独立回环端口 127.0.0.1:6060（blank import net/http/pprof 落 DefaultServeMux，不触 API mux 面，route-parity 查表不受扰）；runtime.SetBlockProfileRate(1)+SetMutexProfileFraction(1) 显式全量开启（默认 0 采不到 block/mutex）。仅画像用挂点，基线压测数字以 patch 前态为准（口径分立交底见 xr-know-029 receipt-b1）。
