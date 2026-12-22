@@ -39,6 +39,38 @@ go build -o server.exe ./cmd/server    # 生产构建
 | :--- | :--- | :--- |
 | （待补） | | |
 
+### 书一《Go 从入门到实践》（卷二—卷三—卷四—卷五）
+
+- 书稿定位：xr-know-029，第 10、12、13、14、15、16、17、18、19、20、21、22、23、24、25、26、27、28、29、30、31、32、35、37、38 章正文代码块挂本仓 `source=` 锚点
+- 配套版本：`v0.2.6-20261215`（registry 冻结 tag，代码以此为准）
+
+| 章 | 章题 | 对应源文件 |
+| :--- | :--- | :--- |
+| 10 | 统一响应与错误契约 | `internal/impl/api/admin_tenants_impl.go` + `internal/impl/api/tenant_roles_impl.go` + `internal/impl/service/admin_tenants_service.go` + `internal/impl/service/tenant_roles_service.go` |
+| 12 | 中间件与请求生命周期 | `internal/impl/api/me_impl.go` + `internal/impl/api/tenant_members_impl.go` + `internal/impl/service/me_service.go` + `internal/impl/service/tenant_members_service.go` |
+| 13 | 手写 JWT：HS256 从零实现 | `internal/impl/api/auth_impl.go` + `internal/impl/api/oauth_impl.go` + `internal/impl/service/login_service.go` + `internal/impl/service/oauth/token.go` |
+| 14 | 密码登录与 bcrypt | `internal/impl/api/auth_impl.go` + `internal/impl/service/login_service.go` |
+| 15 | 依赖注入思想 Go 式 | `internal/impl/api/auth_impl.go` + `internal/impl/service/login_service.go` |
+| 16 | GORM 数据建模与租户隔离 | `internal/impl/api/tenant_applications_impl.go` + `internal/impl/api/tenant_members_impl.go` + `internal/impl/api/tenant_roles_impl.go` + `internal/impl/service/tenant_applications_service.go` + `internal/impl/service/tenant_members_service.go` + `internal/impl/service/tenant_roles_service.go` |
+| 17 | 数据库迁移与 DB-First 工作流 | `internal/impl/api/admin_tenants_impl.go` + `internal/impl/service/admin_tenants_service.go` |
+| 18 | 查询优化与 N+1 根治 | `internal/impl/api/me_impl.go` + `internal/impl/api/tenant_roles_impl.go` + `internal/impl/service/me_service.go` + `internal/impl/service/tenant_role_menus_service.go` |
+| 19 | 事务与并发控制 | `internal/impl/api/tenant_members_impl.go` + `internal/impl/service/tenant_members_service.go` |
+| 20 | 缓存层设计 | `internal/impl/api/tenant_roles_impl.go` + `internal/impl/service/tenant_role_menus_service.go` |
+| 21 | 事件驱动与并发模式深化 | `internal/impl/api/tenant_members_impl.go` + `internal/impl/service/tenant_members_service.go` |
+| 22 | 数据层测试策略 | `internal/impl/api/tenant_members_impl.go` + `internal/impl/service/tenant_members_service.go` |
+| 23 | 配置管理与环境治理 | — |
+| 24 | 结构化日志与可观测 | `internal/impl/api/me_impl.go` + `internal/impl/service/me_service.go` |
+| 25 | 契约治理与 OpenAPI 治理 | `internal/impl/api/oauth_impl.go` + `internal/impl/service/oauth/authorize.go` + `internal/impl/service/oauth/token.go` |
+| 26 | 容器化 Docker 与静态二进制 | — |
+| 27 | CI/CD 流水线 | — |
+| 28 | 部署拓扑与进程模型 | — |
+| 29 | 性能压测与 pprof 调优 | `internal/impl/api/admin_tenants_impl.go` + `internal/impl/api/me_impl.go` + `internal/impl/service/admin_tenants_service.go` + `internal/impl/service/me_service.go` |
+| 30 | 安全加固与合规 | `internal/impl/api/auth_impl.go` + `internal/impl/api/oauth_impl.go` + `internal/impl/service/login_service.go` + `internal/impl/service/oauth/authorize.go` |
+| 31 | SSO 单点登录（双项目集成） | `internal/impl/api/oauth_impl.go` + `internal/impl/service/oauth/authorize.go` + `internal/impl/service/oauth/token.go` |
+| 32 | OAuth2 客户端与令牌治理 | `internal/impl/api/oauth_impl.go` + `internal/impl/service/oauth/token.go` |
+| 35 | 多级缓存与失效策略 | `internal/impl/api/me_impl.go` + `internal/impl/api/tenant_roles_impl.go` + `internal/impl/service/me_service.go` + `internal/impl/service/tenant_role_menus_service.go` |
+| 37 | 高可用与故障演练 | — |
+| 38 | 收官复盘与能力地图 | — |
 ## 快速链接
 
 - [CLAUDE.md](CLAUDE.md) — 开发约定与编码规范
