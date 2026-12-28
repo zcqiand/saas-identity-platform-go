@@ -138,7 +138,7 @@ type AuthorizeCodeRequest struct {
 	ClientId     string                           `json:"clientId"`
 	RedirectUri  string                           `json:"redirectUri"`
 	ResponseType AuthorizeCodeRequestResponseType `json:"responseType"`
-	Scope        *string                          `json:"scope,omitempty"`
+	Scope        string                           `json:"scope"`
 	State        string                           `json:"state"`
 }
 
@@ -183,7 +183,7 @@ type CreateSysRoleRequest struct {
 type CreateSysUserRequest struct {
 	Email    *openapi_types.Email `json:"email,omitempty"`
 	Mobile   *string              `json:"mobile,omitempty"`
-	Password string               `json:"password"`
+	Password *string              `json:"password,omitempty"`
 	Username string               `json:"username"`
 }
 
@@ -382,18 +382,6 @@ type TenantApplication struct {
 	TenantId   openapi_types.UUID `json:"tenantId"`
 }
 
-// TenantMember defines model for TenantMember.
-type TenantMember struct {
-	CreatedAt  time.Time          `json:"createdAt"`
-	Id         openapi_types.UUID `json:"id"`
-	IsOwner    bool               `json:"isOwner"`
-	MemberName *string            `json:"memberName,omitempty"`
-	Status     TenantMemberStatus `json:"status"`
-	TenantId   openapi_types.UUID `json:"tenantId"`
-	UpdatedAt  time.Time          `json:"updatedAt"`
-	UserId     openapi_types.UUID `json:"userId"`
-}
-
 // TenantMemberStatus defines model for TenantMemberStatus.
 type TenantMemberStatus string
 
@@ -407,13 +395,6 @@ type TenantMemberUserView struct {
 	TenantId  openapi_types.UUID   `json:"tenantId"`
 	UpdatedAt time.Time            `json:"updatedAt"`
 	Username  string               `json:"username"`
-}
-
-// TenantMemberView defines model for TenantMemberView.
-type TenantMemberView struct {
-	Member TenantMember `json:"member"`
-	Roles  []string     `json:"roles"`
-	User   SysUser      `json:"user"`
 }
 
 // TenantMembership defines model for TenantMembership.
@@ -521,6 +502,13 @@ type AdminTenantsListTenantsParams struct {
 	PageSize *int32 `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 }
 
+// AdminUsersListSysUsersParams defines parameters for AdminUsersListSysUsers.
+type AdminUsersListSysUsersParams struct {
+	Query    *string `form:"query,omitempty" json:"query,omitempty"`
+	Page     *int32  `form:"page,omitempty" json:"page,omitempty"`
+	PageSize *int32  `form:"pageSize,omitempty" json:"pageSize,omitempty"`
+}
+
 // SessionsLogindefaultJSONResponseBody defines parameters for SessionsLogin.
 type SessionsLogindefaultJSONResponseBody struct {
 	union json.RawMessage
@@ -557,12 +545,6 @@ type TenantMembersListTenantUsersParams struct {
 	Page     *int32              `form:"page,omitempty" json:"page,omitempty"`
 	PageSize *int32              `form:"pageSize,omitempty" json:"pageSize,omitempty"`
 	Status   *TenantMemberStatus `form:"status,omitempty" json:"status,omitempty"`
-}
-
-// TenantMembersInviteTenantUserJSONBody defines parameters for TenantMembersInviteTenantUser.
-type TenantMembersInviteTenantUserJSONBody struct {
-	Email  *string `json:"email,omitempty"`
-	Mobile *string `json:"mobile,omitempty"`
 }
 
 // TenantMembersChangeTenantUserStatusJSONBody defines parameters for TenantMembersChangeTenantUserStatus.
@@ -636,9 +618,6 @@ type TenantApplicationsUpdateTenantApplicationJSONRequestBody = UpdateTenantAppl
 
 // TenantMembersCreateTenantUserJSONRequestBody defines body for TenantMembersCreateTenantUser for application/json ContentType.
 type TenantMembersCreateTenantUserJSONRequestBody = CreateSysUserRequest
-
-// TenantMembersInviteTenantUserJSONRequestBody defines body for TenantMembersInviteTenantUser for application/json ContentType.
-type TenantMembersInviteTenantUserJSONRequestBody TenantMembersInviteTenantUserJSONBody
 
 // TenantMembersUpdateTenantUserJSONRequestBody defines body for TenantMembersUpdateTenantUser for application/json ContentType.
 type TenantMembersUpdateTenantUserJSONRequestBody = UpdateSysUserRequest
@@ -756,6 +735,9 @@ type ServerInterface interface {
 	// (PATCH /api/v1/admin/tenants/{id})
 	AdminTenantsUpdateTenant(w http.ResponseWriter, r *http.Request, id string)
 
+	// (GET /api/v1/admin/users)
+	AdminUsersListSysUsers(w http.ResponseWriter, r *http.Request, params AdminUsersListSysUsersParams)
+
 	// (POST /api/v1/auth/login)
 	SessionsLogin(w http.ResponseWriter, r *http.Request)
 
@@ -821,9 +803,6 @@ type ServerInterface interface {
 
 	// (POST /api/v1/tenants/{tenantId}/members)
 	TenantMembersCreateTenantUser(w http.ResponseWriter, r *http.Request, tenantId string)
-
-	// (POST /api/v1/tenants/{tenantId}/members/invitations)
-	TenantMembersInviteTenantUser(w http.ResponseWriter, r *http.Request, tenantId string)
 
 	// (DELETE /api/v1/tenants/{tenantId}/members/{userId})
 	TenantMembersDeleteTenantUser(w http.ResponseWriter, r *http.Request, tenantId string, userId string)
@@ -1167,6 +1146,65 @@ func (siw *ServerInterfaceWrapper) AdminTenantsUpdateTenant(w http.ResponseWrite
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminTenantsUpdateTenant(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdminUsersListSysUsers operation middleware
+func (siw *ServerInterfaceWrapper) AdminUsersListSysUsers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AdminUsersListSysUsersParams
+
+	// ------------- Optional query parameter "query" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "query", r.URL.Query(), &params.Query, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "query"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "query", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "pageSize" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "pageSize", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pageSize"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pageSize", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdminUsersListSysUsers(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1852,32 +1890,6 @@ func (siw *ServerInterfaceWrapper) TenantMembersCreateTenantUser(w http.Response
 	handler.ServeHTTP(w, r)
 }
 
-// TenantMembersInviteTenantUser operation middleware
-func (siw *ServerInterfaceWrapper) TenantMembersInviteTenantUser(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "tenantId" -------------
-	var tenantId string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", r.PathValue("tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tenantId", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.TenantMembersInviteTenantUser(w, r, tenantId)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // TenantMembersDeleteTenantUser operation middleware
 func (siw *ServerInterfaceWrapper) TenantMembersDeleteTenantUser(w http.ResponseWriter, r *http.Request) {
 
@@ -2536,6 +2548,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/admin/tenants/{id}", wrapper.AdminTenantsDeleteTenant)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/admin/tenants/{id}", wrapper.AdminTenantsGetTenant)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/admin/tenants/{id}", wrapper.AdminTenantsUpdateTenant)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/admin/users", wrapper.AdminUsersListSysUsers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/login", wrapper.SessionsLogin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/logout", wrapper.SessionsLogout)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/clients/{clientId}", wrapper.ClientsGetClient)
@@ -2558,7 +2571,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/tenants/{tenantId}/applications/{clientId}", wrapper.TenantApplicationsUpdateTenantApplication)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/tenants/{tenantId}/members", wrapper.TenantMembersListTenantUsers)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/tenants/{tenantId}/members", wrapper.TenantMembersCreateTenantUser)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/tenants/{tenantId}/members/invitations", wrapper.TenantMembersInviteTenantUser)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/tenants/{tenantId}/members/{userId}", wrapper.TenantMembersDeleteTenantUser)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/tenants/{tenantId}/members/{userId}", wrapper.TenantMembersGetTenantUser)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/tenants/{tenantId}/members/{userId}", wrapper.TenantMembersUpdateTenantUser)
