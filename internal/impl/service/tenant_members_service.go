@@ -6,7 +6,6 @@ package service
 
 import (
 	"errors"
-	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -232,39 +231,5 @@ func (s *TenantMembersService) AssignRoles(tenantID, userID string, roleIDs []st
 	return family.FlatUserView(s.DB, member, user)
 }
 
-// Invite 邀请：email 空 → 400；建真 sys_user（username=email, 空 password,
-// status=2）；member status=1；响应嵌套视图。
-func (s *TenantMembersService) Invite(tenantID string, email string, mobile *string) (map[string]any, error) {
-	email = strings.TrimSpace(email)
-	if email == "" {
-		return nil, familyerrors.ErrBadRequest("email: is required")
-	}
-	now := time.Now()
-	user := entity.SysUser{
-		Id:        ids.NewUUID(),
-		Username:  email,
-		Password:  "",
-		Email:     &email,
-		Mobile:    mobile,
-		Status:    2,
-		CreatedAt: now,
-		UpdatedAt: now,
-	}
-	if err := s.DB.Create(&user).Error; err != nil {
-		return nil, err
-	}
-	member := entity.TenantMember{
-		Id:         ids.NewUUID(),
-		TenantId:   tenantID,
-		UserId:     user.Id,
-		MemberName: &email,
-		IsOwner:    false,
-		Status:     1,
-		CreatedAt:  now,
-		UpdatedAt:  now,
-	}
-	if err := s.DB.Create(&member).Error; err != nil {
-		return nil, err
-	}
-	return family.NestedView(&member, &user), nil
-}
+// Invite 已退役（2026-12-08 人裁①：invitations 链全家族退役，替代=搜索选人直建
+// M00.F02.I02；shared op 随契约 0aa9bf7 移除，service 缝随批拆除）。

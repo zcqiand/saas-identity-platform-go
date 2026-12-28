@@ -106,12 +106,3 @@ func UserPart(user *entity.SysUser) map[string]any {
 		"updated_at":      user.UpdatedAt,
 	}
 }
-
-// NestedView 嵌套视图（invitations 用）：{ member, user, roles }。
-func NestedView(member *entity.TenantMember, user *entity.SysUser) map[string]any {
-	return map[string]any{
-		"member": MemberPart(member),
-		"user":   UserPart(user),
-		"roles":  []any{},
-	}
-}

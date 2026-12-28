@@ -30,10 +30,7 @@ func (s *Server) OAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 		familyerrors.Write(w, familyerrors.ErrBadRequest("malformed JSON body"))
 		return
 	}
-	scope := ""
-	if body.Scope != nil {
-		scope = *body.Scope
-	}
+	scope := body.Scope
 	payload, err := (&oauthsvc.AuthorizeService{
 		DB: s.DB, ClientID: body.ClientId, RedirectURI: body.RedirectUri,
 		ResponseType: string(body.ResponseType), Scope: scope, State: body.State,

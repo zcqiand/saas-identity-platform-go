@@ -107,9 +107,15 @@ func (s *Server) TenantMembersCreateTenantUser(w http.ResponseWriter, r *http.Re
 		familyerrors.Write(w, familyerrors.ErrBadRequest("malformed JSON body"))
 		return
 	}
-	// 必填顺序镜像 rails：username → password → email；password @Size(8,256)
+	// 必填顺序镜像 rails：username → password → email；password 契约 optional
+	// （2026-11-05 复用路径可缺省）但创建新用户路径必填（nextjs 正源口径），
+	// @Size(8,256) 同步保留
+	password := ""
+	if body.Password != nil {
+		password = *body.Password
+	}
 	for _, kv := range []struct{ key, val string }{
-		{"username", body.Username}, {"password", body.Password},
+		{"username", body.Username}, {"password", password},
 	} {
 		if kv.val == "" {
 			familyerrors.Write(w, familyerrors.ErrBadRequest(kv.key+": is required"))
@@ -120,12 +126,12 @@ func (s *Server) TenantMembersCreateTenantUser(w http.ResponseWriter, r *http.Re
 		familyerrors.Write(w, familyerrors.ErrBadRequest("email: is required"))
 		return
 	}
-	if len(body.Password) < 8 || len(body.Password) > 256 {
+	if len(password) < 8 || len(password) > 256 {
 		familyerrors.Write(w, familyerrors.ErrBadRequest("password: size must be between 8 and 256"))
 		return
 	}
 	payload, err := (&service.TenantMembersService{DB: s.DB}).
-		Create(tenantId, body.Username, body.Password, emailStr(body.Email), body.Mobile)
+		Create(tenantId, body.Username, password, emailStr(body.Email), body.Mobile)
 	if err != nil {
 		familyerrors.Write(w, err)
 		return
@@ -231,27 +237,5 @@ func (s *Server) TenantMembersAssignTenantMemberRoles(w http.ResponseWriter, r *
 	render.WriteJSON(w, http.StatusOK, payload)
 }
 
-// TenantMembersInviteTenantUser POST .../members/invitations —— 嵌套视图（M00.F02.I06）。
-func (s *Server) TenantMembersInviteTenantUser(w http.ResponseWriter, r *http.Request, tenantId string) {
-	if _, ok := s.guardTenant(w, r); !ok {
-		return
-	}
-	if !checkUUID(w, tenantId) {
-		return
-	}
-	var body genapi.TenantMembersInviteTenantUserJSONRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		familyerrors.Write(w, familyerrors.ErrBadRequest("malformed JSON body"))
-		return
-	}
-	email := ""
-	if body.Email != nil {
-		email = *body.Email
-	}
-	payload, err := (&service.TenantMembersService{DB: s.DB}).Invite(tenantId, email, body.Mobile)
-	if err != nil {
-		familyerrors.Write(w, err)
-		return
-	}
-	render.WriteJSON(w, http.StatusOK, payload)
-}
+// TenantMembersInviteTenantUser 已退役（2026-12-08 人裁①：invitations 链全家族退役，
+// shared op 随契约 0aa9bf7 移除；生成面已无此 op，handler 随批拆除）。

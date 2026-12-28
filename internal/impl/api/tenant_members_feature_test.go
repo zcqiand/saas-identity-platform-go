@@ -137,42 +137,8 @@ func TestTenantMembersDeleteKeepsUserRow(t *testing.T) {
 	}
 }
 
-// fn: M00.F02.I06
-func TestTenantMembersInviteNestedView(t *testing.T) {
-	mux, fx, tx := featureMux(t)
-	tok := loginForToken(t, mux, fx)
-	// email 空 → 400
-	rec := doJSON(mux, http.MethodPost, membersBase(fx)+"/invitations", tok, map[string]string{})
-	if rec.Code != 400 {
-		t.Fatalf("空 email 应 400: %d", rec.Code)
-	}
-	rec = doJSON(mux, http.MethodPost, membersBase(fx)+"/invitations", tok,
-		map[string]string{"email": "newbie@test.local"})
-	if rec.Code != 200 {
-		t.Fatalf("邀请应 200: %d %s", rec.Code, rec.Body.String())
-	}
-	body := decodeBody(rec)
-	member, _ := body["member"].(map[string]any)
-	user, _ := body["user"].(map[string]any)
-	if member == nil || user == nil {
-		t.Fatalf("嵌套视图应有 member/user: %v", body)
-	}
-	if member["status"] != "active" || member["memberName"] != "newbie@test.local" {
-		t.Fatalf("member 形状不符: %v", member)
-	}
-	if user["username"] != "newbie@test.local" || user["status"] != "invited" {
-		t.Fatalf("user 形状不符（username=email, status=invited）: %v", user)
-	}
-	if roles, ok := body["roles"].([]any); !ok || len(roles) != 0 {
-		t.Fatalf("roles 应为空数组: %v", body["roles"])
-	}
-	// 建的是真 user 行（status=2）
-	var n int64
-	tx.Model(&entity.SysUser{}).Where("username = ? AND status = 2", "newbie@test.local").Count(&n)
-	if n != 1 {
-		t.Fatalf("邀请应建真 user 行: %d", n)
-	}
-}
+// TestTenantMembersInviteNestedView 已退役（2026-12-08 人裁①：invitations 链全家族
+// 退役，端点与嵌套视图随批拆除，M00.F02.I06 树行翻废弃同批人批）。
 
 // fn: M00.F02.I08
 func TestTenantMembersChangeStatusDualWrite(t *testing.T) {
